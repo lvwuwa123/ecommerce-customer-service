@@ -309,6 +309,8 @@ ecommerce-customer-service/
 │   └── init.sql              # MySQL 初始化
 ├── config/                   # LLM/NLU/RAG/Agent 配置（YAML）
 ├── knowledge_base/faqs.json  # FAQ 知识库数据源
+├── docs/                     # 部署全流程 / 访问地址手册
+├── tests/                    # 接口与浏览器实测脚本（口令走环境变量）
 └── scripts/
     ├── setup.sh              # Docker 生产模式一键启动
     ├── run_local.sh          # 本地零 Docker 一键启动
