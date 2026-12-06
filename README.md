@@ -394,6 +394,12 @@ Git Bash 会把 `/app/...` 改写成 Windows 路径。命令前加 `MSYS_NO_PATH
 
 ---
 
+## 变更说明
+
+各版本的改动、迁移步骤与验证结果见 [CHANGELOG.md](./CHANGELOG.md)。
+
+---
+
 ## 安全提示
 
 - `.env` 含真实 API Key，已在 `.gitignore` 中排除，**请勿提交到 Git**
