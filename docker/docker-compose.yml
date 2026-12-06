@@ -1,0 +1,138 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ecs-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_password}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-customer_service}
+      MYSQL_USER: ${MYSQL_USER:-cs_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-cs_password}
+    ports:
+      # 宿主机 3306 已被本机 MySQL 服务占用，改用 3307 对外暴露；
+      # 容器内仍是 3306，后端经 ecs-net 内网直连，不受影响。
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root_password}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [ecs-net]
+
+  redis:
+    image: redis:7-alpine
+    container_name: ecs-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    networks: [ecs-net]
+
+  milvus-etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    container_name: ecs-etcd
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - etcd_data:/etcd
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks: [ecs-net]
+
+  # Milvus 采用 standalone + 本地文件存储：
+  # 1) 不用内嵌 etcd —— v2.3.3 镜像内没有 configs/embedEtcd.yaml，内嵌模式会直接 panic 退出；
+  # 2) 不用 MinIO —— minio/minio 镜像在当前网络下不可拉取，改用 storageType=local（官方支持的嵌入式配置）。
+  milvus:
+    image: milvusdb/milvus:v2.3.3
+    container_name: ecs-milvus
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: milvus-etcd:2379
+      COMMON_STORAGETYPE: local
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    volumes:
+      - milvus_data:/var/lib/milvus
+    depends_on:
+      milvus-etcd:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    networks: [ecs-net]
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../docker/backend/Dockerfile
+    container_name: ecs-backend
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: mysql+aiomysql://${MYSQL_USER:-cs_user}:${MYSQL_PASSWORD:-cs_password}@mysql:3306/${MYSQL_DATABASE:-customer_service}?charset=utf8mb4
+      REDIS_URL: redis://redis:6379/0
+      MILVUS_HOST: milvus
+      MILVUS_PORT: 19530
+    ports:
+      - "8000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      milvus:
+        condition: service_healthy
+    volumes:
+      - ../knowledge_base:/app/knowledge_base:ro
+      - backend_logs:/app/logs
+    networks: [ecs-net]
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: ../docker/frontend/Dockerfile
+    container_name: ecs-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks: [ecs-net]
+
+  nginx:
+    image: nginx:alpine
+    container_name: ecs-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - frontend
+      - backend
+    networks: [ecs-net]
+
+volumes:
+  mysql_data:
+  redis_data:
+  etcd_data:
+  milvus_data:
+  backend_logs:
+
+networks:
+  ecs-net:
+    driver: bridge

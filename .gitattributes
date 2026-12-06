@@ -1,0 +1,27 @@
+# 默认按文本处理，提交时统一为 LF，检出时保持平台原生
+* text=auto
+
+# Shell 脚本必须 LF，否则在 Linux 容器里会报 "bad interpreter"
+*.sh text eol=lf
+*.bash text eol=lf
+
+# 配置文件
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.conf text eol=lf
+*.sql text eol=lf
+
+# Windows 批处理必须 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制文件不做换行转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary

@@ -1,0 +1,22 @@
+agent:
+  name: "小e"
+  personality: "专业、友好、有耐心"
+
+react:
+  max_iterations: 5
+  timeout_seconds: 30
+  enable_reflection: true
+
+transfer:
+  auto_transfer_on_complaint: true
+  auto_transfer_on_negative: true
+  auto_transfer_threshold: -0.5
+  manual_trigger_keywords: ["人工", "客服", "真人", "转人工"]
+
+tools:
+  - search_knowledge
+  - query_order
+  - query_product
+  - refund
+  - transfer_human
+  - create_ticket

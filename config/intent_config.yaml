@@ -1,0 +1,64 @@
+nlu:
+  intent_threshold: 0.6
+  enable_multilabel: true
+  fallback_confidence: 0.4
+
+classifier:
+  type: "hybrid"   # rule + llm 融合
+  model: "text-classification"
+
+entity:
+  enable: true
+  types:
+    - order_no
+    - phone
+    - product_name
+    - price
+    - date
+
+intents:
+  product_inquiry:
+    keywords: ["商品", "产品", "多少钱", "价格", "怎么样", "好不好", "优惠", "活动"]
+    handler: rag
+    priority: 5
+  order_query:
+    keywords: ["订单", "查订单", "什么时候到", "发货没", "物流", "快递"]
+    handler: tool
+    priority: 8
+  refund_request:
+    keywords: ["退款", "退货", "取消订单", "不想要了", "退钱"]
+    handler: tool
+    priority: 10
+  complaint:
+    keywords: ["投诉", "差评", "太差了", "骗子", "态度差", "垃圾"]
+    handler: transfer
+    priority: 10
+  human_agent:
+    keywords: ["人工", "客服", "真人", "转人工", "人工服务"]
+    handler: transfer
+    priority: 10
+  greeting:
+    keywords: ["你好", "您好", "hi", "hello", "在吗"]
+    handler: llm
+    priority: 1
+  # 以下为 LLM 深度理解兜底意图（与 intent_service.py 的 INTENT_CONFIGS 保持一致）
+  shipping:
+    keywords: ["配送", "几天到", "多久到", "送达", "发货时间"]
+    handler: rag
+    priority: 6
+  payment:
+    keywords: ["支付", "付款", "支付宝", "微信支付", "扣款"]
+    handler: rag
+    priority: 6
+  promotion:
+    keywords: []
+    handler: rag
+    priority: 5
+  other:
+    keywords: []
+    handler: llm
+    priority: 2
+  fallback:
+    keywords: []
+    handler: llm
+    priority: 0

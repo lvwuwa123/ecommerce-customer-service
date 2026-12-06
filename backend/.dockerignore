@@ -1,0 +1,13 @@
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+logs
+*.log
+.env
+.env.*
+.venv
+venv
+data
+.DS_Store
+.git

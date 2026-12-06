@@ -1,0 +1,81 @@
+"""应用配置：从 .env 读取，提供全局 settings 单例。"""
+from functools import lru_cache
+from pathlib import Path
+from typing import List
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+# .env 同时支持放在项目根目录（本地开发 / docker-compose env_file）
+# 和 backend/ 目录（容器内单独部署），两个都不存在时由环境变量兜底。
+_PROJECT_ROOT = Path(__file__).resolve().parents[3]
+_BACKEND_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(
+            str(_PROJECT_ROOT / ".env"),
+            str(_BACKEND_ROOT / ".env"),
+        ),
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # 基础
+    PROJECT_NAME: str = "电商智能客服系统"
+    VERSION: str = "1.0.0"
+    DEBUG: bool = False
+    ENVIRONMENT: str = "production"
+    ALLOWED_ORIGINS: List[str] = [
+        "http://localhost",
+        "http://localhost:3000",
+        "http://localhost:8000",
+    ]
+
+    # LLM（智谱 GLM，OpenAI 兼容接口）
+    ZHIPU_API_KEY: str = ""
+    LLM_API_BASE: str = "https://open.bigmodel.cn/api/paas/v4"
+    LLM_MODEL: str = "glm-4-flash"
+    LLM_MAX_TOKENS: int = 2048
+    LLM_TEMPERATURE: float = 0.7
+    LLM_TIMEOUT: float = 60.0
+
+    # Embedding
+    EMBEDDING_PROVIDER: str = "local"
+    EMBEDDING_MODEL: str = "embedding-3"
+    EMBEDDING_DIM: int = 768
+
+    # 数据库
+    DATABASE_URL: str = "mysql+aiomysql://cs_user:cs_password@mysql:3306/customer_service?charset=utf8mb4"
+    REDIS_URL: str = "redis://redis:6379/0"
+
+    # Milvus
+    MILVUS_HOST: str = "milvus"
+    MILVUS_PORT: int = 19530
+    MILVUS_COLLECTION: str = "knowledge_base"
+
+    # Agent
+    AGENT_MAX_ITERATIONS: int = 5
+    AGENT_TIMEOUT_SECONDS: int = 30
+    TRANSFER_NEGATIVE_THRESHOLD: float = -0.5
+
+    @property
+    def llm_api_key(self) -> str:
+        """统一对外暴露的 LLM key（当前 provider = 智谱）。"""
+        return self.ZHIPU_API_KEY
+
+    @property
+    def llm_configured(self) -> bool:
+        """是否已配置有效的 LLM Key。"""
+        key = (self.ZHIPU_API_KEY or "").strip()
+        return bool(key) and not key.startswith("your_")
+
+
+@lru_cache()
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()
