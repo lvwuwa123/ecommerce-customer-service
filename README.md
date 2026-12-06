@@ -169,7 +169,9 @@ STAFF_PASSWORD=agent1234      # 生产环境务必改成强密码
 | `ZHIPU_API_KEY` | 智谱 Key；留空降级为规则应答 |
 | `LLM_API_BASE` | `https://open.bigmodel.cn/api/paas/v4`（**末尾是 v4 不是 v1**） |
 | `LLM_MODEL` | 默认 `glm-4-flash` |
-| `EMBEDDING_PROVIDER` | `local` = 离线哈希向量（无需 key）；填 `zhipu` 用 `embedding-3`，检索质量更好 |
+| `EMBEDDING_PROVIDER` | `local` = 离线哈希向量（无需 key）；填 `zhipu` 用 `embedding-3`，检索质量更好。**切换后必须重灌向量库**（两种向量不能混在同一集合） |
+| `EMBEDDING_DIM` | 向量维度，默认 768。智谱 `embedding-3` 默认返回 2048 维，代码会显式传 `dimensions` 对齐此值 |
+| `RAG_MIN_SCORE_*` / `RAG_FILTER_THRESHOLD_*` | 检索阈值，按 `LOCAL` / `ZHIPU` 两套向量空间分别标定，一般无需调整 |
 | `MYSQL_*` | 库名与账号密码，编排文件用它拼出连接串 |
 | `AGENT_MAX_ITERATIONS` / `AGENT_TIMEOUT_SECONDS` | Agent 循环上限与超时 |
 | `TRANSFER_NEGATIVE_THRESHOLD` | 负面情绪低于该值自动转人工 |
@@ -370,10 +372,13 @@ Git Bash 会把 `/app/...` 改写成 Windows 路径。命令前加 `MSYS_NO_PATH
 6. **`vector_store.search` 的 Milvus 分支每次都失败**：`entity.get("question", "")` 传了默认值，而 pymilvus 的 `Hit.get()` 只接受 key，会抛 TypeError 后被 except 吞掉、静默回退到空的本地库，等于生产模式下 Milvus 形同虚设 —— 已改为 `entity.get("question") or ""`
 7. `init_db.py` 用 `parents[2]` 定位知识库，容器内 `WORKDIR=/app` 时会指向 `/` 导致 FAQ 导入失败 —— 改为多候选路径查找（含 `KNOWLEDGE_BASE_FILE` 环境变量）
 8. SQLAlchemy async 的 `MissingGreenlet`：`commit()` / `flush()` 后访问 ORM 过期属性会触发异步懒加载 —— 统一改为 commit 前先做属性快照
+9. **智谱 `embedding-3` 默认返回 2048 维**，与 768 维的 Milvus 集合直接冲突 —— 请求里显式传 `dimensions=EMBEDDING_DIM` 对齐，并校验返回条数与维度，不符则报错（而不是把错维向量塞进集合）
+10. **切换 `EMBEDDING_PROVIDER` 后检索结果全乱**：两种向量空间不能混在同一集合，必须重灌 —— `import_knowledge.py` 重建集合；阈值也按空间分别标定（local 0.3 / zhipu 0.6），因为语义向量的无关相似度（~0.44）已高于旧阈值
+11. `/knowledge/add` 只往 MySQL 写记录、不清理 Milvus 侧；反之手工删 MySQL 记录也会留下悬空向量污染检索 —— 需要同时清理两侧
 
 **能力补齐**
 
-- `search_knowledge` 增加**商品库兜底**：FAQ 只覆盖政策类问题，商品参数/价格/库存存在商品表里，因此当向量相似度 < 0.3 时自动改查商品表；`query_product` 也补上了 `description`（续航、材质等参数原先没有输出）
+- `search_knowledge` 增加**商品库兜底**：FAQ 只覆盖政策类问题，商品参数/价格/库存存在商品表里，因此当向量相似度低于命中阈值时自动改查商品表；`query_product` 也补上了 `description`（续航、材质等参数原先没有输出）
 - `intent_service` 补齐 `shipping` / `payment` / `promotion` / `other` 四个意图配置，避免 LLM 在缺少对应 handler 时把「配送时间是多久」误判成查订单
 - 补齐「转人工之后」的后台闭环：原实现只把会话改成 `transferred` 并返回随机排队号，`tickets` 表根本没写入。现改为转人工即建真实工单，新增坐席工作台 `/console` 与 5 个后台 API（列表 / 详情 / 接单 / 更新 / 统计）
 - 补齐「回复送达用户」的真闭环：坐席回复直送用户对话页，用户端 3 秒轮询 + 会话 ID 本地持久化；关单强制校验已有回复并把会话交回机器人

@@ -8,10 +8,13 @@ from typing import Any, Dict
 
 from app.agents.tools.base import BaseTool
 from app.agents.tools.query_product import QueryProductTool
+from app.core.config import settings
 from app.services.rag_service import RAGService
 
-# 实测：真正命中 FAQ 的相似度 >= 0.35，无关命中 <= 0.25，取 0.3 作为分界
-KNOWLEDGE_MIN_SCORE = 0.3
+# 判定「知识库真正命中」的分界，随 embedding 空间取值（见 config.py 注释）：
+# - local 字符哈希向量：真命中 >= 0.35，无关 <= 0.25 → 0.3
+# - zhipu embedding-3：真命中 >= 0.65，无关 <= 0.56 → 0.6
+KNOWLEDGE_MIN_SCORE = settings.rag_min_score
 
 
 class SearchKnowledgeTool(BaseTool):

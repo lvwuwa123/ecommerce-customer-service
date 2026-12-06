@@ -47,6 +47,16 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "embedding-3"
     EMBEDDING_DIM: int = 768
 
+    # RAG 相似度阈值（按向量空间区分，实测标定）
+    # - local 字符哈希向量：真命中 >= 0.35，无关 <= 0.25
+    # - zhipu embedding-3：整体分数偏高，真命中 >= 0.65，无关 <= 0.56
+    # 向量库检索时的最低过滤分（低于此分直接丢弃）
+    RAG_FILTER_THRESHOLD_LOCAL: float = 0.15
+    RAG_FILTER_THRESHOLD_ZHIPU: float = 0.3
+    # 判定「知识库真正命中」的分界，低于此分则回退商品库检索
+    RAG_MIN_SCORE_LOCAL: float = 0.3
+    RAG_MIN_SCORE_ZHIPU: float = 0.6
+
     # 数据库
     DATABASE_URL: str = "mysql+aiomysql://cs_user:cs_password@mysql:3306/customer_service?charset=utf8mb4"
     REDIS_URL: str = "redis://redis:6379/0"
@@ -80,6 +90,24 @@ class Settings(BaseSettings):
         """是否已配置有效的 LLM Key。"""
         key = (self.ZHIPU_API_KEY or "").strip()
         return bool(key) and not key.startswith("your_")
+
+    @property
+    def rag_filter_threshold(self) -> float:
+        """向量库检索的最低过滤分，随 embedding 空间取值。"""
+        return (
+            self.RAG_FILTER_THRESHOLD_ZHIPU
+            if self.EMBEDDING_PROVIDER == "zhipu"
+            else self.RAG_FILTER_THRESHOLD_LOCAL
+        )
+
+    @property
+    def rag_min_score(self) -> float:
+        """判定知识库真正命中的分界，随 embedding 空间取值。"""
+        return (
+            self.RAG_MIN_SCORE_ZHIPU
+            if self.EMBEDDING_PROVIDER == "zhipu"
+            else self.RAG_MIN_SCORE_LOCAL
+        )
 
 
 @lru_cache()

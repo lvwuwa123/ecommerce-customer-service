@@ -27,9 +27,10 @@ class RAGService:
         """检索相关文档，返回带 score 的列表。"""
         logger.info(f"RAG 检索: {query}")
         query_embedding = (await self.embedding_service.encode([query]))[0]
-        # 本地哈希向量语义较弱，设最低相似度，避免把完全无关的文档也当成命中
+        # 最低相似度随 embedding 空间取值（local 哈希向量区分度低、分数低；
+        # zhipu 语义向量整体分数偏高），避免把完全无关的文档当成命中
         results = await vector_store.search(
-            query_embedding, top_k=top_k, threshold=0.15
+            query_embedding, top_k=top_k, threshold=settings.rag_filter_threshold
         )
 
         # 向量库为空/无有效结果时，回退数据库关键词检索
