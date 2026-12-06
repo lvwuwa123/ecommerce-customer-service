@@ -87,14 +87,28 @@ bash scripts/run_local.sh
 | 地址 | 用途 |
 |---|---|
 | <http://localhost> | 用户对话页（走 nginx 网关，推荐） |
-| <http://localhost/console> | **人工坐席工作台**（工单队列 / 会话 / 接单 / 回复 / 关单） |
-| <http://localhost/dashboard> | 客服数据看板 |
+| <http://localhost/console> | **人工坐席工作台**（需登录） |
+| <http://localhost/dashboard> | 客服数据看板（需登录） |
+| <http://localhost/login> | 后台登录页 |
 | <http://localhost:3000> | 前端直连（不经网关） |
 | <http://localhost:8000/docs> | 后端 Swagger API 文档 |
 | <http://localhost:8000/health> | 健康检查 |
 | `127.0.0.1:3307` | MySQL（宿主机端口，避开本机已占用的 3306） |
 
 前台与后台是**彻底分开的两套页面**，互相没有跳转入口，只能直接输入地址访问。普通用户只会看到对话界面。
+
+### 后台登录
+
+坐席工作台与数据看板需要登录。首次启动时后端会自动创建后台账号，账号密码来自 `.env`：
+
+```bash
+STAFF_USERNAME=agent
+STAFF_PASSWORD=agent1234      # 生产环境务必改成强密码
+```
+
+登录后签发 JWT（默认有效期 24 小时），前端存在 localStorage；每次进入后台页面会向后端校验一次 token 有效性，账号被停用或删除后旧 token 立即失效。
+
+> 用户侧对话页**不需要登录**，普通用户可以直接提问、转人工。
 
 ### 本地模式
 
@@ -159,6 +173,9 @@ bash scripts/run_local.sh
 | `MYSQL_*` | 库名与账号密码，编排文件用它拼出连接串 |
 | `AGENT_MAX_ITERATIONS` / `AGENT_TIMEOUT_SECONDS` | Agent 循环上限与超时 |
 | `TRANSFER_NEGATIVE_THRESHOLD` | 负面情绪低于该值自动转人工 |
+| `SECRET_KEY` | JWT 签名密钥，**生产环境必须替换为随机值** |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | 登录有效期（分钟），默认 1440（24 小时） |
+| `STAFF_USERNAME` / `STAFF_PASSWORD` | 后台坐席账号，首次启动自动创建 |
 
 ### ⚠️ `.env` 与 Docker 的覆盖关系
 
@@ -376,5 +393,7 @@ Git Bash 会把 `/app/...` 改写成 Windows 路径。命令前加 `MSYS_NO_PATH
 
 - `.env` 含真实 API Key，已在 `.gitignore` 中排除，**请勿提交到 Git**
 - 若 Key 曾在聊天记录、日志或截图中明文暴露，建议到智谱控制台轮换一次
-- 生产部署建议修改 `.env` 中的 `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` 默认值
-- 坐席后台 `/console` 与数据看板 `/dashboard` 目前无鉴权，公网部署前请自行加登录或网关限制
+- **生产部署必须修改** `.env` 中的 `SECRET_KEY`（用 `python -c "import secrets;print(secrets.token_urlsafe(48))"` 生成）、`STAFF_PASSWORD` 与 `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD`
+- 坐席工作台 `/console` 与数据看板 `/dashboard` 的**全部接口**均需 JWT 鉴权（`/api/v1/console/*`、`/api/v1/analytics/*`）；用户侧对话接口保持匿名可用
+- 权限模型：`users.is_superuser` 标记后台权限，普通用户账号（如演示账号 `demo`）登录后台会被 403 拒绝
+- 后台账号无自助注册入口，只能由管理员在数据库中创建或调整权限

@@ -61,6 +61,15 @@ class Settings(BaseSettings):
     AGENT_TIMEOUT_SECONDS: int = 30
     TRANSFER_NEGATIVE_THRESHOLD: float = -0.5
 
+    # 认证（坐席后台 / 数据看板）
+    # 生产环境务必在 .env 中设置随机值：python -c "import secrets;print(secrets.token_urlsafe(48))"
+    SECRET_KEY: str = "dev-only-insecure-secret-change-me"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
+    # 首次启动时自动创建的后台账号（仅当 users 表中不存在时生效）
+    STAFF_USERNAME: str = "agent"
+    STAFF_PASSWORD: str = "agent1234"
+
     @property
     def llm_api_key(self) -> str:
         """统一对外暴露的 LLM key（当前 provider = 智谱）。"""

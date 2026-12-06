@@ -5,15 +5,55 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
-from app.api.v1 import agent, analytics, chat, console, intent, knowledge, order, product
+from app.api.v1 import (
+    agent, analytics, auth, chat, console, intent, knowledge, order, product,
+)
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, init_db
-from app.models import KnowledgeItem
+from app.core.security import get_password_hash
+from app.models import KnowledgeItem, User
 from app.services.embedding_service import EmbeddingService
 from app.services.vector_store import vector_store
 from app.utils.logger import configure_root_logging, logger
 
 configure_root_logging()
+
+
+async def _ensure_staff_user() -> None:
+    """确保存在一个可登录后台的坐席账号（仅当该账号不存在时创建）。
+
+    账号密码来自 .env 的 STAFF_USERNAME / STAFF_PASSWORD；
+    生产环境请在 .env 中改成自己的强密码。
+    """
+    username = (settings.STAFF_USERNAME or "").strip()
+    password = settings.STAFF_PASSWORD or ""
+    if not username or not password:
+        logger.warning("未配置 STAFF_USERNAME / STAFF_PASSWORD，跳过后台账号创建")
+        return
+    try:
+        async with AsyncSessionLocal() as db:
+            existing = (
+                await db.execute(select(User).where(User.username == username))
+            ).scalar_one_or_none()
+            if existing is not None:
+                # 已存在则只确保权限标记正确，不覆盖用户改过的密码
+                if not existing.is_superuser:
+                    existing.is_superuser = True
+                    await db.commit()
+                    logger.info(f"已为账号 {username} 补齐后台权限")
+                return
+            db.add(User(
+                username=username,
+                email=f"{username}@example.com",
+                hashed_password=get_password_hash(password),
+                nickname="人工坐席",
+                is_active=True,
+                is_superuser=True,
+            ))
+            await db.commit()
+            logger.info(f"已创建后台坐席账号：{username}")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"创建后台账号失败（可稍后手动创建）: {exc}")
 
 
 async def _warmup_vector_store() -> None:
@@ -62,6 +102,7 @@ async def lifespan(app: FastAPI):
     try:
         await init_db()
         logger.info("数据库初始化完成")
+        await _ensure_staff_user()
         await _warmup_vector_store()
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"数据库初始化失败（将以降级模式运行）: {exc}")
@@ -93,6 +134,7 @@ app.include_router(order.router, prefix="/api/v1/order", tags=["订单服务"])
 app.include_router(product.router, prefix="/api/v1/product", tags=["商品服务"])
 app.include_router(analytics.router, prefix="/api/v1/analytics", tags=["数据分析"])
 app.include_router(console.router, prefix="/api/v1/console", tags=["人工坐席"])
+app.include_router(auth.router, prefix="/api/v1/auth", tags=["后台认证"])
 
 
 @app.get("/", summary="根路径")

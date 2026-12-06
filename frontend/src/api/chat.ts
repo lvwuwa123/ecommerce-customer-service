@@ -34,26 +34,6 @@ export const chatApi = {
     const { data } = await api.get('/chat/sessions')
     return data
   },
-
-  async getAnalyticsOverview() {
-    const { data } = await api.get('/analytics/overview')
-    return data
-  },
-
-  async getIntentDistribution() {
-    const { data } = await api.get('/analytics/intent-distribution')
-    return data
-  },
-
-  async getSentimentDistribution() {
-    const { data } = await api.get('/analytics/sentiment-distribution')
-    return data
-  },
-
-  async getDailyTrend(days = 7) {
-    const { data } = await api.get(`/analytics/daily-trend?days=${days}`)
-    return data
-  },
 }
 
 export default api

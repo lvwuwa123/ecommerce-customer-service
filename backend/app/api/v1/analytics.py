@@ -1,11 +1,15 @@
-"""数据分析 API。"""
-from fastapi import APIRouter
+"""数据分析 API（数据看板）。
+
+整个路由组强制后台鉴权：运营数据不对匿名访客开放。
+"""
+from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 
+from app.api.deps import require_staff
 from app.core.database import AsyncSessionLocal
 from app.models import ChatSession, IntentRecord, Message, Ticket
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_staff)])
 
 
 @router.get("/overview", summary="运营概览")

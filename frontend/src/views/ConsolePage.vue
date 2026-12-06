@@ -3,8 +3,10 @@
     <header class="console-header">
       <h1>人工坐席工作台</h1>
       <div class="nav">
+        <span v-if="staffUser" class="staff-name">{{ staffUser.nickname || staffUser.username }}</span>
         <el-button text @click="$router.push('/dashboard')">数据看板</el-button>
         <el-button text @click="loadAll">刷新</el-button>
+        <el-button text type="danger" @click="logout">退出登录</el-button>
       </div>
     </header>
 
@@ -181,14 +183,17 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { consoleApi } from '@/api/console'
+import { getStoredUser, clearAuth, type StaffUser } from '@/api/auth'
 import MessageBubble from '@/components/MessageBubble.vue'
 import type { Message } from '@/types/chat'
 import { fmtBeijingTime } from '@/utils/time'
 
 const tickets = ref<any[]>([])
 const stats = ref<any>({})
+const router = useRouter()
 const current = ref<any>(null)
 const messages = ref<any[]>([])
 const statusFilter = ref('')
@@ -335,6 +340,15 @@ onMounted(() => {
 onUnmounted(() => {
   if (pollTimer) window.clearInterval(pollTimer)
 })
+
+// 当前登录的坐席账号，用于头部展示
+const staffUser = ref<StaffUser | null>(getStoredUser())
+
+function logout() {
+  clearAuth()
+  ElMessage.success('已退出登录')
+  router.replace('/login')
+}
 </script>
 
 <style scoped>
@@ -347,7 +361,14 @@ onUnmounted(() => {
   padding: 10px 24px; background: #fff; border-bottom: 1px solid #e5e7eb;
 }
 .console-header h1 { font-size: 18px; margin: 0; }
-.nav { display: flex; gap: 4px; }
+.nav { display: flex; gap: 4px; align-items: center; }
+.staff-name {
+  font-size: 13px;
+  color: #6b7280;
+  margin-right: 8px;
+  padding-right: 12px;
+  border-right: 1px solid #e5e7eb;
+}
 .stat-cards { display: flex; gap: 10px; padding: 6px 24px; flex-shrink: 0; }
 .stat { flex: 1; display: flex; align-items: baseline; justify-content: space-between; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 4px 14px; }
 .stat-label { font-size: 12px; color: #6b7280; }

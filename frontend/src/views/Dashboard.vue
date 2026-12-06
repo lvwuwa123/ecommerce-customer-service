@@ -3,7 +3,9 @@
     <header class="dash-header">
       <h1>客服数据看板</h1>
       <div>
+        <span v-if="staffUser" class="staff-name">{{ staffUser.nickname || staffUser.username }}</span>
         <el-button text @click="$router.push('/console')">坐席后台</el-button>
+        <el-button text type="danger" @click="logout">退出登录</el-button>
       </div>
     </header>
 
@@ -39,7 +41,19 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { chatApi } from '@/api/chat'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { analyticsApi } from '@/api/analytics'
+import { getStoredUser, clearAuth, type StaffUser } from '@/api/auth'
+
+const router = useRouter()
+const staffUser = ref<StaffUser | null>(getStoredUser())
+
+function logout() {
+  clearAuth()
+  ElMessage.success('已退出登录')
+  router.replace('/login')
+}
 
 const overview = ref<any>({})
 const intents = ref<any[]>([])
@@ -70,9 +84,9 @@ function sentimentLabel(s: string) {
 onMounted(async () => {
   try {
     const [o, i, s] = await Promise.all([
-      chatApi.getAnalyticsOverview(),
-      chatApi.getIntentDistribution(),
-      chatApi.getSentimentDistribution(),
+      analyticsApi.getOverview(),
+      analyticsApi.getIntentDistribution(),
+      analyticsApi.getSentimentDistribution(),
     ])
     overview.value = o
     intents.value = i
@@ -97,4 +111,11 @@ onMounted(async () => {
 .bar-label { width: 100px; font-size: 12px; color: #606266; flex-shrink: 0; }
 .bar-row :deep(.el-progress) { flex: 1; }
 .bar-count { width: 30px; text-align: right; font-size: 12px; color: #909399; }
+.staff-name {
+  font-size: 13px;
+  color: #6b7280;
+  margin-right: 8px;
+  padding-right: 12px;
+  border-right: 1px solid #e5e7eb;
+}
 </style>

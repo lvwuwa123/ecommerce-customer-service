@@ -7,9 +7,10 @@ from passlib.context import CryptContext
 
 from app.core.config import settings
 
-SECRET_KEY = "ecommerce-cs-secret-key-change-me-in-production"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
+# 密钥与算法统一从配置读取，避免散落在代码里；生产环境必须在 .env 覆盖 SECRET_KEY
+SECRET_KEY = settings.SECRET_KEY
+ALGORITHM = settings.ALGORITHM
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 

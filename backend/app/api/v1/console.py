@@ -1,14 +1,18 @@
-"""人工坐席后台 API：工单队列、会话记录、接单与关单。"""
+"""人工坐席后台 API：工单队列、会话记录、接单与关单。
+
+整个路由组强制后台鉴权：router 级依赖保证新增接口不会漏掉校验。
+"""
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select
 
+from app.api.deps import require_staff
 from app.core.database import AsyncSessionLocal
 from app.models import ChatSession, Message, Ticket
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_staff)])
 
 
 class TicketUpdateRequest(BaseModel):
