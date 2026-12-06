@@ -44,3 +44,7 @@ Thumbs.db
 *.bak
 *.tmp
 ~$*
+
+# ============ 测试产物（CDP 浏览器实测） ============
+tests/.cdp-profile*/
+tests/*.png
