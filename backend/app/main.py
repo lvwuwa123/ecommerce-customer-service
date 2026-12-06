@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.api.v1 import (
     agent, analytics, auth, chat, console, intent, knowledge, order, product,
+    users,
 )
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, init_db
@@ -135,6 +136,7 @@ app.include_router(product.router, prefix="/api/v1/product", tags=["商品服务
 app.include_router(analytics.router, prefix="/api/v1/analytics", tags=["数据分析"])
 app.include_router(console.router, prefix="/api/v1/console", tags=["人工坐席"])
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["后台认证"])
+app.include_router(users.router, prefix="/api/v1/users", tags=["用户管理"])
 
 
 @app.get("/", summary="根路径")

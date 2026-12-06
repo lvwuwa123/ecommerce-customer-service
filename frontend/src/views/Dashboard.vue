@@ -5,6 +5,7 @@
       <div>
         <span v-if="staffUser" class="staff-name">{{ staffUser.nickname || staffUser.username }}</span>
         <el-button text @click="$router.push('/console')">坐席后台</el-button>
+        <el-button text @click="$router.push('/users')">用户管理</el-button>
         <el-button text type="danger" @click="logout">退出登录</el-button>
       </div>
     </header>

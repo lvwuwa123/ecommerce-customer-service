@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import ChatPage from '@/views/ChatPage.vue'
 import Dashboard from '@/views/Dashboard.vue'
 import ConsolePage from '@/views/ConsolePage.vue'
+import UsersPage from '@/views/UsersPage.vue'
 import LoginPage from '@/views/LoginPage.vue'
 import { getToken, getStoredUser, clearAuth } from '@/api/auth'
 import { authApi } from '@/api/auth'
@@ -14,6 +15,7 @@ const router = createRouter({
     // meta.requiresAuth：进入前必须持有有效后台 token
     { path: '/dashboard', name: 'dashboard', component: Dashboard, meta: { requiresAuth: true } },
     { path: '/console', name: 'console', component: ConsolePage, meta: { requiresAuth: true } },
+    { path: '/users', name: 'users', component: UsersPage, meta: { requiresAuth: true } },
   ],
 })
 

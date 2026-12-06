@@ -14,3 +14,21 @@ export function fmtBeijingTime(v?: string): string {
   const mm = String(beijing.getUTCMinutes()).padStart(2, '0')
   return `${hh}:${mm}`
 }
+
+/** 完整日期时间（北京时间）：YYYY-MM-DD HH:MM，用于列表里的创建时间等 */
+export function fmtBeijingDateTime(v?: string | null): string {
+  if (!v) return '-'
+  const normalized = v.replace(' ', 'T')
+  const utcIso = /[Zz]|[+-]\d{2}:\d{2}$/.test(normalized)
+    ? normalized
+    : `${normalized}Z`
+  const d = new Date(utcIso)
+  if (isNaN(d.getTime())) return '-'
+  const beijing = new Date(d.getTime() + 8 * 60 * 60 * 1000)
+  const y = beijing.getUTCFullYear()
+  const mo = String(beijing.getUTCMonth() + 1).padStart(2, '0')
+  const da = String(beijing.getUTCDate()).padStart(2, '0')
+  const hh = String(beijing.getUTCHours()).padStart(2, '0')
+  const mm = String(beijing.getUTCMinutes()).padStart(2, '0')
+  return `${y}-${mo}-${da} ${hh}:${mm}`
+}
