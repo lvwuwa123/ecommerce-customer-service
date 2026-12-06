@@ -63,6 +63,9 @@ class RAGService:
                         "answer": item.answer,
                         "category": item.category,
                         "keywords": item.keywords,
+                        "source_file": item.source_file or "",
+                        "source_page": int(item.source_page or 0),
+                        "chunk_index": int(item.chunk_index or 0),
                         "score": score,
                     })
                 out.sort(key=lambda x: x["score"], reverse=True)
@@ -77,17 +80,30 @@ class RAGService:
         hits = sum(1 for ch in set(query.lower()) if ch in text)
         return round(min(hits / max(len(set(query)), 1), 1.0), 3)
 
+    @staticmethod
+    def _source_label(item: Dict[str, Any]) -> str:
+        """来源标签：文档切块返回「文件名 第N页」，FAQ 返回空串。"""
+        src = (item.get("source_file") or "").strip()
+        if not src:
+            return ""
+        page = int(item.get("source_page") or 0)
+        return f"{src} 第{page}页" if page > 0 else src
+
     def format_context(self, results: List[Dict[str, Any]]) -> str:
         if not results:
             return ""
         parts = []
         for i, item in enumerate(results, 1):
-            parts.append(
-                f"【文档 {i}】相似度: {item.get('score', 0):.2f}\n"
-                f"分类: {item.get('category', '')}\n"
-                f"问题: {item.get('question', '')}\n"
-                f"答案: {item.get('answer', '')}"
-            )
+            source = self._source_label(item)
+            lines = [
+                f"【文档 {i}】相似度: {item.get('score', 0):.2f}",
+                f"分类: {item.get('category', '')}",
+            ]
+            if source:
+                lines.append(f"来源: {source}")
+            lines.append(f"问题: {item.get('question', '')}")
+            lines.append(f"答案: {item.get('answer', '')}")
+            parts.append("\n".join(lines))
         return "\n\n".join(parts)
 
     async def retrieve_context(self, query: str, top_k: int = 3) -> str:
@@ -111,6 +127,8 @@ class RAGService:
         prompt = (
             "请严格基于以下知识库内容回答用户问题。如果知识库中没有答案，"
             "请如实说明不知道，不要编造。回答要求简洁专业、口语化。\n\n"
+            "如果知识片段标注了「来源」，请在回答末尾用「（来源：xxx 第N页）」"
+            "的格式注明引用出处；没有标注来源的片段不必注明。\n\n"
             f"知识库内容：\n{context}\n\n用户问题：{query}\n\n回答："
         )
         return await self.llm_service.generate(prompt)
@@ -145,3 +163,24 @@ class RAGService:
         embedding = (await self.embedding_service.encode([text]))[0]
         ids = await vector_store.insert([document], [embedding])
         return ids[0] if ids else ""
+
+    async def add_documents(self, documents: List[Dict[str, Any]]) -> List[str]:
+        """批量入库（文档上传切块用），返回 vector_id 列表。
+
+        批量编码只调一次 embedding 接口，避免逐条请求触发限流。
+        """
+        if not documents:
+            return []
+        texts = [
+            f"{d.get('question', '')} {d.get('answer', '')}" for d in documents
+        ]
+        vectors = await self.embedding_service.encode(texts)
+        if len(vectors) != len(documents):
+            raise ValueError(
+                f"向量条数与文档条数不符：{len(vectors)} != {len(documents)}"
+            )
+        return await vector_store.insert(documents, vectors)
+
+    async def delete_vectors(self, vector_ids: List[str]) -> int:
+        """删除向量（同时清 Milvus 与进程内本地库），返回删除条数。"""
+        return await vector_store.delete(vector_ids)

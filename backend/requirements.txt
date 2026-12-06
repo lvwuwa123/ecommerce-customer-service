@@ -36,6 +36,11 @@ loguru==0.7.2
 python-dotenv==1.0.1
 PyYAML==6.0.1
 
+# 文档解析（知识库文档上传）
+# pypdf 纯 Python 实现，无需系统依赖；python-docx 解析 .docx
+pypdf==4.2.0
+python-docx==1.1.0
+
 # 测试
 pytest>=8.0.0
 pytest-asyncio>=0.23.4

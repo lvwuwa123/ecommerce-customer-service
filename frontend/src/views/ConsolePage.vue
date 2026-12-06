@@ -6,6 +6,7 @@
         <span v-if="staffUser" class="staff-name">{{ staffUser.nickname || staffUser.username }}</span>
         <el-button text @click="$router.push('/dashboard')">数据看板</el-button>
         <el-button text @click="$router.push('/users')">用户管理</el-button>
+        <el-button text @click="$router.push('/knowledge')">知识库</el-button>
         <el-button text @click="loadAll">刷新</el-button>
         <el-button text type="danger" @click="logout">退出登录</el-button>
       </div>

@@ -131,6 +131,8 @@ app.include_router(chat.router, prefix="/api/v1/chat", tags=["对话服务"])
 app.include_router(intent.router, prefix="/api/v1/intent", tags=["意图识别"])
 app.include_router(agent.router, prefix="/api/v1/agent", tags=["Agent 服务"])
 app.include_router(knowledge.router, prefix="/api/v1/knowledge", tags=["知识库"])
+# 知识库写操作（新增/上传/删除）需后台坐席鉴权
+app.include_router(knowledge.write_router, prefix="/api/v1/knowledge", tags=["知识库"])
 app.include_router(order.router, prefix="/api/v1/order", tags=["订单服务"])
 app.include_router(product.router, prefix="/api/v1/product", tags=["商品服务"])
 app.include_router(analytics.router, prefix="/api/v1/analytics", tags=["数据分析"])

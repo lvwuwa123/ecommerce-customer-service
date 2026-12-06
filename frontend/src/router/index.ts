@@ -3,6 +3,7 @@ import ChatPage from '@/views/ChatPage.vue'
 import Dashboard from '@/views/Dashboard.vue'
 import ConsolePage from '@/views/ConsolePage.vue'
 import UsersPage from '@/views/UsersPage.vue'
+import KnowledgePage from '@/views/KnowledgePage.vue'
 import LoginPage from '@/views/LoginPage.vue'
 import { getToken, getStoredUser, clearAuth } from '@/api/auth'
 import { authApi } from '@/api/auth'
@@ -16,6 +17,7 @@ const router = createRouter({
     { path: '/dashboard', name: 'dashboard', component: Dashboard, meta: { requiresAuth: true } },
     { path: '/console', name: 'console', component: ConsolePage, meta: { requiresAuth: true } },
     { path: '/users', name: 'users', component: UsersPage, meta: { requiresAuth: true } },
+    { path: '/knowledge', name: 'knowledge', component: KnowledgePage, meta: { requiresAuth: true } },
   ],
 })
 

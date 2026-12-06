@@ -3,6 +3,7 @@
 这样即使 Docker 里的 Milvus 尚未就绪，RAG 依然能工作。
 """
 import math
+import uuid
 from typing import Any, Dict, List, Optional, Sequence
 
 from app.core.config import settings
@@ -32,10 +33,20 @@ class LocalVectorStore:
     async def reset(self) -> None:
         self.items = []
 
+    async def delete(self, ids: List[str]) -> int:
+        """按 vector_id 删除，返回实际删除条数。"""
+        if not ids:
+            return 0
+        target = set(ids)
+        before = len(self.items)
+        self.items = [it for it in self.items if it["id"] not in target]
+        return before - len(self.items)
+
     async def insert(self, documents: List[Dict[str, Any]], vectors: List[List[float]]) -> List[str]:
         ids: List[str] = []
         for idx, doc in enumerate(documents):
-            vec_id = f"vec_{idx}_{abs(hash(doc.get('question', ''))) % 10**8}"
+            # 主键必须全局唯一：只用 idx+question 哈希会在重复上传同一文档时撞主键
+            vec_id = f"vec_{uuid.uuid4().hex[:16]}"
             self.items.append({
                 "id": vec_id,
                 "vector": vectors[idx] if idx < len(vectors) else [0.0] * self.dim,
@@ -99,6 +110,10 @@ class VectorStore:
                     FieldSchema(name="answer", dtype=DataType.VARCHAR, max_length=4000),
                     FieldSchema(name="category", dtype=DataType.VARCHAR, max_length=200),
                     FieldSchema(name="keywords", dtype=DataType.VARCHAR, max_length=1000),
+                    # 来源溯源字段：FAQ 手工条目为空串/0
+                    FieldSchema(name="source_file", dtype=DataType.VARCHAR, max_length=255),
+                    FieldSchema(name="source_page", dtype=DataType.INT64),
+                    FieldSchema(name="chunk_index", dtype=DataType.INT64),
                 ]
                 schema = CollectionSchema(fields, description="电商客服知识库")
                 self._collection = Collection(self.collection_name, schema)
@@ -123,6 +138,23 @@ class VectorStore:
             except Exception as exc:  # noqa: BLE001
                 logger.warning(f"Milvus reset 失败: {exc}")
 
+    async def delete(self, ids: List[str]) -> int:
+        """按 vector_id 删除向量，返回 Milvus 侧实际删除条数。
+
+        用于知识条目删除时同步清理向量，避免留下悬空向量污染检索结果。
+        """
+        if not ids:
+            return 0
+        removed = await self.local.delete(ids)
+        if self._milvus_connected and self._collection:
+            try:
+                expr = "id in [" + ", ".join(f'"{i}"' for i in ids) + "]"
+                self._collection.delete(expr=expr)
+                self._collection.flush()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(f"Milvus 删除向量失败: {exc}")
+        return removed
+
     async def insert(self, documents: List[Dict[str, Any]], vectors: List[List[float]]) -> List[str]:
         ids = await self.local.insert(documents, vectors)
         if self._milvus_connected and self._collection:
@@ -134,6 +166,9 @@ class VectorStore:
                     [d.get("answer", "")[:4000] for d in documents],
                     [d.get("category", "")[:200] for d in documents],
                     [d.get("keywords", "")[:1000] for d in documents],
+                    [d.get("source_file", "")[:255] for d in documents],
+                    [int(d.get("source_page") or 0) for d in documents],
+                    [int(d.get("chunk_index") or 0) for d in documents],
                 ]
                 self._collection.insert(entities)
                 self._collection.flush()
@@ -152,7 +187,10 @@ class VectorStore:
                     anns_field="vector",
                     param={"metric_type": "COSINE", "params": {}},
                     limit=top_k,
-                    output_fields=["question", "answer", "category", "keywords"],
+                    output_fields=[
+                        "question", "answer", "category", "keywords",
+                        "source_file", "source_page", "chunk_index",
+                    ],
                 )
                 out = []
                 for hit in results[0]:
@@ -166,6 +204,9 @@ class VectorStore:
                         "answer": entity.get("answer") or "",
                         "category": entity.get("category") or "",
                         "keywords": entity.get("keywords") or "",
+                        "source_file": entity.get("source_file") or "",
+                        "source_page": int(entity.get("source_page") or 0),
+                        "chunk_index": int(entity.get("chunk_index") or 0),
                         "score": round(float(hit.score), 4),
                     })
                 return out

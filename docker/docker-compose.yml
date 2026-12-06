@@ -99,7 +99,8 @@ services:
       milvus:
         condition: service_healthy
     volumes:
-      - ../knowledge_base:/app/knowledge_base:ro
+      # 需可写：/knowledge/add 会把新增条目同步写回 faqs.json，避免重灌向量库时丢失
+      - ../knowledge_base:/app/knowledge_base
       - backend_logs:/app/logs
     networks: [ecs-net]
 
